@@ -180,6 +180,14 @@ test('for a deactivation that is not complete, the error shows the license statu
   assert.equal(calls(s.log).filter((c) => c.startsWith('generate')).length, 0);
 });
 
+test('contact_support stops before a generation, also with CLI access and export credits', async () => {
+  const s = site({ 'a.md': POST_A });
+  const status = { cli_access_enabled: true, license_valid: true, next_action: 'contact_support' };
+  env({ FAKE_LOG: s.log, FAKE_ACCESS: 'metered', FAKE_CREDITS: '2', FAKE_STATUS: JSON.stringify(status) });
+  await assert.rejects(build(s.config(), { cli, ffmpeg, log: quiet }), (e) => e.code === 7 && /support@vois\.so/.test(e.message));
+  assert.equal(calls(s.log).filter((c) => c.startsWith('generate')).length, 0);
+});
+
 test('with no license, the error shows the purchase link of vois-cli', async () => {
   const s = site({ 'a.md': POST_A });
   env({ FAKE_LOG: s.log, FAKE_STATUS: JSON.stringify({ cli_access_enabled: false, license_valid: false, next_action: 'register' }) });

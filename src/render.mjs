@@ -122,7 +122,7 @@ export async function voisCli(cli, args, input) {
  * data.reason "plan_unconfirmed". A purchase does not correct this, so do not
  * show a purchase page.
  */
-export const PLAN_UNCONFIRMED = 'Vois Studio cannot examine your paid plan online. Connect the computer to the internet, then try again.';
+export const PLAN_UNCONFIRMED = 'Vois Studio cannot examine your paid plan online. Connect the computer to the internet. Then try again.';
 
 /**
  * A license that Vois Studio does not accept at this time, for example a
@@ -143,7 +143,7 @@ export function accessHelp(s, license = null) {
   if (s.next_action === 'contact_support') return 'Vois Studio found a problem with your export credits. Send an email to support@vois.so.';
   if (s.next_action === 'register' && LICENSE_NOT_ACCEPTED.has(license?.access) && license.message) return license.message;
   const sell = s.next_action === 'buy_credits_or_subscribe' || s.next_action === 'upgrade_plan';
-  const link = s.purchase_url || (sell ? 'https://vois.so/pricing' : null);
+  const link = s.purchase_url || (sell ? 'https://vois.so/pricing?utm_source=github&utm_medium=article-narrator&utm_campaign=oss' : null);
   if (!link) return 'Open Vois Studio and examine the license in Settings > License.';
   return `You must have a paid plan or export credits. See ${link}`;
 }
@@ -156,7 +156,9 @@ export async function preflight(cli) {
   const r = await voisCli(cli, ['status']);
   if (r.code !== 0) throw new NarratorError(`vois-cli status failed (exit ${r.code}). ${ADVICE[r.code] || r.message}`, r.code);
   const s = r.json || {};
-  if (!s.cli_access_enabled || s.license_valid === false) {
+  // contact_support comes first: Vois Studio can give it with CLI access and
+  // export credits.
+  if (s.next_action === 'contact_support' || !s.cli_access_enabled || s.license_valid === false) {
     const license = s.next_action === 'register' ? await licenseStatus(cli) : null;
     throw new NarratorError(`Your Vois Studio plan cannot make audio files from vois-cli now. ${accessHelp(s, license)}`, 7);
   }
