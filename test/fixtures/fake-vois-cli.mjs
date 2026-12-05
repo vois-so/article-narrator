@@ -6,6 +6,9 @@
 // FAKE_LIMIT=<n>                     refuse texts longer than n characters
 // FAKE_STATUS_EXIT=<n>               "status" exits with this code
 // FAKE_FAIL=<n>                      "tts generate" exits with this code
+// FAKE_REASON=<reason>               the data.reason of FAKE_FAIL (default: test)
+// FAKE_STATUS=<json>                 fields that replace fields of the "status" result
+// FAKE_LICENSE=<json>                fields that replace fields of the "license status" result
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
@@ -31,7 +34,14 @@ if (args[0] === 'status') {
     entitlement_tier: metered ? 'free' : 'pro',
     credit_balance: Number(env.FAKE_CREDITS || 0),
     purchase_url: 'https://vois.so/pricing#credits',
+    ...JSON.parse(env.FAKE_STATUS || '{}'),
   }));
+  process.exit(0);
+}
+
+if (args[0] === 'license' && args[1] === 'status') {
+  log('license status');
+  process.stdout.write(JSON.stringify({ access: 'unregistered', message: null, license: null, ...JSON.parse(env.FAKE_LICENSE || '{}') }));
   process.exit(0);
 }
 
@@ -43,7 +53,7 @@ if (args[0] === 'tts' && args[1] === 'generate') {
     process.exit(1);
   }
   if (env.FAKE_FAIL) {
-    process.stderr.write(JSON.stringify({ error: { message: 'generation failed', data: { reason: 'test' } } }));
+    process.stderr.write(JSON.stringify({ error: { message: 'generation failed', data: { reason: env.FAKE_REASON || 'test' } } }));
     process.exit(Number(env.FAKE_FAIL));
   }
   // 24 kHz mono 16-bit PCM: 0.01 seconds for each character.
