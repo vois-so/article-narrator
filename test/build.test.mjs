@@ -188,11 +188,14 @@ test('contact_support stops before a generation, also with CLI access and export
   assert.equal(calls(s.log).filter((c) => c.startsWith('generate')).length, 0);
 });
 
-test('with no license, the error shows the purchase link of vois-cli', async () => {
+test('with no license, the error tells the user to register or to activate a license key', async () => {
   const s = site({ 'a.md': POST_A });
   env({ FAKE_LOG: s.log, FAKE_STATUS: JSON.stringify({ cli_access_enabled: false, license_valid: false, next_action: 'register' }) });
   await assert.rejects(build(s.config(), { cli, ffmpeg, log: quiet }), (e) => e.code === 7
-    && /See https:\/\/vois\.so\/pricing#credits/.test(e.message));
+    && /Do the registration in Vois Studio, or activate a license key with "vois-cli license activate"/.test(e.message)
+    && !/pricing|paid plan or export credits/.test(e.message));
+  assert.ok(calls(s.log).includes('license status'));
+  assert.equal(calls(s.log).filter((c) => c.startsWith('generate')).length, 0);
 });
 
 test('a generation refused with plan_unconfirmed tells the user to connect, not to buy', async () => {

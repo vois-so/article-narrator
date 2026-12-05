@@ -141,7 +141,14 @@ export function accessHelp(s, license = null) {
   // the message as it is.
   if (s.next_action === 'connect_and_retry') return s.message || PLAN_UNCONFIRMED;
   if (s.next_action === 'contact_support') return 'Vois Studio found a problem with your export credits. Send an email to support@vois.so.';
-  if (s.next_action === 'register' && LICENSE_NOT_ACCEPTED.has(license?.access) && license.message) return license.message;
+  if (s.next_action === 'register') {
+    if (LICENSE_NOT_ACCEPTED.has(license?.access) && license.message) return license.message;
+    // Only a "license status" result of "unregistered" shows that the computer has no license.
+    if (license?.access === 'unregistered') {
+      return 'This computer has no license. Do the registration in Vois Studio, or activate a license key with "vois-cli license activate".';
+    }
+    return 'Open Vois Studio and examine the license in Settings > License.';
+  }
   const sell = s.next_action === 'buy_credits_or_subscribe' || s.next_action === 'upgrade_plan';
   const link = s.purchase_url || (sell ? 'https://vois.so/pricing?utm_source=github&utm_medium=article-narrator&utm_campaign=oss' : null);
   if (!link) return 'Open Vois Studio and examine the license in Settings > License.';
