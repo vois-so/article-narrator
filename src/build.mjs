@@ -168,7 +168,7 @@ export async function build(c, opts = {}) {
         summary.stopped = 'vois-cli was not found. No posts were rendered.';
         return summary;
       }
-      throw new NarratorError('vois-cli was not found. Install Vois Studio from https://vois.so, or set VOIS_CLI to the path of vois-cli.', 2);
+      throw new NarratorError('vois-cli was not found. Install Vois Studio from https://vois.so/?utm_source=github&utm_medium=article-narrator&utm_campaign=oss, or set VOIS_CLI to the path of vois-cli.', 2);
     }
     let status;
     try {
@@ -187,7 +187,7 @@ export async function build(c, opts = {}) {
     if (status.metered) {
       const msg = `This build makes ${parts} audio part(s). On export credits, each part uses one credit. Your balance is ${status.credit_balance ?? 0}.`;
       if (!opts.useCredits) throw new NarratorError(`${msg} To continue, type the command again with --use-credits.`, 7);
-      if (Number(status.credit_balance ?? 0) < parts) throw new NarratorError(`${msg} Buy more credits at ${status.purchase_url || 'https://vois.so/pricing'}`, 8);
+      if (Number(status.credit_balance ?? 0) < parts) throw new NarratorError(`${msg} Buy more credits at ${status.purchase_url || 'https://vois.so/pricing?utm_source=github&utm_medium=article-narrator&utm_campaign=oss'}`, 8);
       log(msg);
     }
     const tools = { cli: cliPath, ffmpeg: opts.ffmpeg || process.env.FFMPEG || 'ffmpeg' };

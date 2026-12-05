@@ -117,6 +117,45 @@ export async function voisCli(cli, args, input) {
 }
 
 /**
+ * A paid plan that Vois Studio cannot examine online: "vois-cli status" gives
+ * next_action "connect_and_retry" and no purchase_url, and a command gives
+ * data.reason "plan_unconfirmed". A purchase does not correct this, so do not
+ * show a purchase page.
+ */
+export const PLAN_UNCONFIRMED = 'Vois Studio cannot examine your paid plan online. Connect the computer to the internet. Then try again.';
+
+/**
+ * A license that Vois Studio does not accept at this time, for example a
+ * deactivation that is not complete. "vois-cli status" then gives
+ * next_action "register", and "vois-cli license status" gives the cause in
+ * "message".
+ */
+const LICENSE_NOT_ACCEPTED = new Set(['validation_unavailable', 'verification_required']);
+
+/**
+ * What to tell the user when "vois-cli status" gives no CLI access. license is
+ * the result of "vois-cli license status", or null.
+ */
+export function accessHelp(s, license = null) {
+  // The message of Vois Studio tells the user to connect to the internet. Show
+  // the message as it is.
+  if (s.next_action === 'connect_and_retry') return s.message || PLAN_UNCONFIRMED;
+  if (s.next_action === 'contact_support') return 'Vois Studio found a problem with your export credits. Send an email to support@vois.so.';
+  if (s.next_action === 'register') {
+    if (LICENSE_NOT_ACCEPTED.has(license?.access) && license.message) return license.message;
+    // Only a "license status" result of "unregistered" shows that the computer has no license.
+    if (license?.access === 'unregistered') {
+      return 'This computer has no license. Do the registration in Vois Studio, or activate a license key with "vois-cli license activate".';
+    }
+    return 'Open Vois Studio. Examine the license in Settings > License.';
+  }
+  const sell = s.next_action === 'buy_credits_or_subscribe' || s.next_action === 'upgrade_plan';
+  const link = s.purchase_url || (sell ? 'https://vois.so/pricing?utm_source=github&utm_medium=article-narrator&utm_campaign=oss' : null);
+  if (!link) return 'Open Vois Studio. Examine the license in Settings > License.';
+  return `You must have a paid plan or export credits. See ${link}`;
+}
+
+/**
  * Checks that Vois Studio answers and that the plan can write audio files
  * from vois-cli. Returns the status with "metered" (true on export credits).
  */
@@ -124,12 +163,20 @@ export async function preflight(cli) {
   const r = await voisCli(cli, ['status']);
   if (r.code !== 0) throw new NarratorError(`vois-cli status failed (exit ${r.code}). ${ADVICE[r.code] || r.message}`, r.code);
   const s = r.json || {};
-  if (!s.cli_access_enabled || s.license_valid === false) {
-    throw new NarratorError('Your Vois Studio plan cannot make audio files from vois-cli. You must have a paid plan or export credits. '
-      + `See ${s.purchase_url || 'https://vois.so/pricing'}`, 7);
+  // contact_support comes first: Vois Studio can give it with CLI access and
+  // export credits.
+  if (s.next_action === 'contact_support' || !s.cli_access_enabled || s.license_valid === false) {
+    const license = s.next_action === 'register' ? await licenseStatus(cli) : null;
+    throw new NarratorError(`Your Vois Studio plan cannot make audio files from vois-cli now. ${accessHelp(s, license)}`, 7);
   }
   s.metered = s.access_mode !== 'subscription';
   return s;
+}
+
+/** The result of "vois-cli license status", or null if the command gives an error. */
+async function licenseStatus(cli) {
+  const r = await voisCli(cli, ['license', 'status']);
+  return r.code === 0 ? r.json : null;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -155,8 +202,10 @@ export async function renderPart(cli, text, out, s) {
     if (limit) throw new LimitError(r.message, Number(limit[1]));
     const again = (r.code === 10 && attempt <= 5) || (r.code === 9 && attempt <= 2);
     if (!again || interrupted) {
-      const reason = r.error?.data?.reason ? ` (${r.error.data.reason})` : '';
-      throw new NarratorError(`vois-cli tts generate failed with exit ${r.code}${reason}: ${r.message}\n${ADVICE[r.code] || ''}`.trim(), typeof r.code === 'number' ? r.code : 1);
+      const why = r.error?.data?.reason;
+      const reason = why ? ` (${why})` : '';
+      const help = why === 'plan_unconfirmed' ? PLAN_UNCONFIRMED : ADVICE[r.code] || '';
+      throw new NarratorError(`vois-cli tts generate failed with exit ${r.code}${reason}: ${r.message}\n${help}`.trim(), typeof r.code === 'number' ? r.code : 1);
     }
     await sleep(r.code === 10 ? 3000 : 1500);
   }

@@ -148,6 +148,63 @@ test('a failed generation gives the vois-cli exit code and keeps the posts befor
   await assert.rejects(build(s.config(), { cli, ffmpeg, log: quiet }), (e) => e.code === 4 && /voice/.test(e.message));
 });
 
+test('a paid plan that Vois Studio cannot examine online gets no purchase link', async () => {
+  const s = site({ 'a.md': POST_A });
+  const status = { cli_access_enabled: false, next_action: 'connect_and_retry', purchase_url: null, message: null };
+  env({ FAKE_LOG: s.log, FAKE_STATUS: JSON.stringify(status) });
+  await assert.rejects(build(s.config(), { cli, ffmpeg, log: quiet }), (e) => e.code === 7
+    && /Connect the computer to the internet/.test(e.message) && !/pricing|paid plan or export credits/.test(e.message));
+  assert.equal(calls(s.log).filter((c) => c.startsWith('generate')).length, 0);
+  env({ FAKE_LOG: s.log, FAKE_STATUS: JSON.stringify({ cli_access_enabled: false, next_action: 'upgrade_plan', purchase_url: 'https://vois.so/pro/lifetime-upgrade' }) });
+  await assert.rejects(build(s.config(), { cli, ffmpeg, log: quiet }), (e) => e.code === 7 && /See https:\/\/vois\.so\/pro\/lifetime-upgrade/.test(e.message));
+});
+
+test('for connect_and_retry with a message, the error shows the status message as it is', async () => {
+  const s = site({ 'a.md': POST_A });
+  const message = "Vois Studio couldn't confirm your paid plan. Connect to the internet and retry.";
+  const status = { cli_access_enabled: false, next_action: 'connect_and_retry', purchase_url: null, message };
+  env({ FAKE_LOG: s.log, FAKE_STATUS: JSON.stringify(status) });
+  await assert.rejects(build(s.config(), { cli, ffmpeg, log: quiet }), (e) => e.code === 7
+    && e.message.includes(message) && !/Connect the computer to the internet|pricing|paid plan or export credits/.test(e.message));
+  assert.equal(calls(s.log).filter((c) => c.startsWith('generate')).length, 0);
+});
+
+test('for a deactivation that is not complete, the error shows the license status message', async () => {
+  const s = site({ 'a.md': POST_A });
+  const status = { cli_access_enabled: false, license_valid: false, next_action: 'register' };
+  const message = 'The license server did not complete the deactivation of this device. Try again.';
+  env({ FAKE_LOG: s.log, FAKE_STATUS: JSON.stringify(status), FAKE_LICENSE: JSON.stringify({ access: 'validation_unavailable', message }) });
+  await assert.rejects(build(s.config(), { cli, ffmpeg, log: quiet }), (e) => e.code === 7
+    && e.message.includes(message) && !/pricing|paid plan or export credits/.test(e.message));
+  assert.ok(calls(s.log).includes('license status'));
+  assert.equal(calls(s.log).filter((c) => c.startsWith('generate')).length, 0);
+});
+
+test('contact_support stops before a generation, also with CLI access and export credits', async () => {
+  const s = site({ 'a.md': POST_A });
+  const status = { cli_access_enabled: true, license_valid: true, next_action: 'contact_support' };
+  env({ FAKE_LOG: s.log, FAKE_ACCESS: 'metered', FAKE_CREDITS: '2', FAKE_STATUS: JSON.stringify(status) });
+  await assert.rejects(build(s.config(), { cli, ffmpeg, log: quiet }), (e) => e.code === 7 && /support@vois\.so/.test(e.message));
+  assert.equal(calls(s.log).filter((c) => c.startsWith('generate')).length, 0);
+});
+
+test('with no license, the error tells the user to register or to activate a license key', async () => {
+  const s = site({ 'a.md': POST_A });
+  env({ FAKE_LOG: s.log, FAKE_STATUS: JSON.stringify({ cli_access_enabled: false, license_valid: false, next_action: 'register' }) });
+  await assert.rejects(build(s.config(), { cli, ffmpeg, log: quiet }), (e) => e.code === 7
+    && /Do the registration in Vois Studio, or activate a license key with "vois-cli license activate"/.test(e.message)
+    && !/pricing|paid plan or export credits/.test(e.message));
+  assert.ok(calls(s.log).includes('license status'));
+  assert.equal(calls(s.log).filter((c) => c.startsWith('generate')).length, 0);
+});
+
+test('a generation refused with plan_unconfirmed tells the user to connect, not to buy', async () => {
+  const s = site({ 'a.md': POST_A });
+  env({ FAKE_LOG: s.log, FAKE_FAIL: '7', FAKE_REASON: 'plan_unconfirmed' });
+  await assert.rejects(build(s.config(), { cli, ffmpeg, log: quiet }), (e) => e.code === 7
+    && /\(plan_unconfirmed\)[^]*Connect the computer to the internet/.test(e.message) && !/paid plan or export credits/.test(e.message));
+});
+
 test('the settings file is the only source of the voice', async () => {
   const s = site({ 'a.md': POST_A });
   env({ FAKE_LOG: s.log });

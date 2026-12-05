@@ -1,6 +1,6 @@
 {
   "name": "@vois-so/article-narrator",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Listen to this article: a build step that speaks new and changed posts with Vois Studio, and a small accessible audio player.",
   "type": "module",
   "bin": {
