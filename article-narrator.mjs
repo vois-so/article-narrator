@@ -38,7 +38,7 @@ Options:
   -v, --version       Show the version.
 
 Audio files from vois-cli need a paid Vois Studio plan or export credits.
-A commercial site needs Pro. See https://vois.so/pricing`;
+A commercial site needs Pro. See https://vois.so/pricing?utm_source=github&utm_medium=article-narrator&utm_campaign=oss`;
 
 function parseArgs(argv) {
   const out = { _: [] };

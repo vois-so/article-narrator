@@ -14,4 +14,4 @@ You can use the keyboard:
 - The left and right arrows move the position by 5 seconds.
 - Space or Enter starts and stops the audio.
 
-The audio is made on the computer of the writer with [Vois Studio](https://vois.so), before the site goes live.
+The audio is made on the computer of the writer with [Vois Studio](https://vois.so/?utm_source=github&utm_medium=article-narrator&utm_campaign=oss), before the site goes live.

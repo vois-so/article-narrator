@@ -147,11 +147,11 @@ export function accessHelp(s, license = null) {
     if (license?.access === 'unregistered') {
       return 'This computer has no license. Do the registration in Vois Studio, or activate a license key with "vois-cli license activate".';
     }
-    return 'Open Vois Studio and examine the license in Settings > License.';
+    return 'Open Vois Studio. Examine the license in Settings > License.';
   }
   const sell = s.next_action === 'buy_credits_or_subscribe' || s.next_action === 'upgrade_plan';
   const link = s.purchase_url || (sell ? 'https://vois.so/pricing?utm_source=github&utm_medium=article-narrator&utm_campaign=oss' : null);
-  if (!link) return 'Open Vois Studio and examine the license in Settings > License.';
+  if (!link) return 'Open Vois Studio. Examine the license in Settings > License.';
   return `You must have a paid plan or export credits. See ${link}`;
 }
 
